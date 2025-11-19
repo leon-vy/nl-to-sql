@@ -3,7 +3,7 @@ from configs import (
     SCHEMA_META, META_COLUMNS_DESCRIPTION,
     SCHEMA_DV360, DV360_COLUMNS_DESCRIPTION
 )
-from graphe import create_nl_to_sql_agent
+from graph import create_nl_to_sql_agent
 from langgraph.checkpoint.sqlite import SqliteSaver
 
 class NLToSQLAgent:
@@ -37,8 +37,6 @@ class NLToSQLAgent:
             result = agent.invoke(initial_state, config)
         #result = self.agent.invoke(initial_state)
 
-        
-        # Formater la sortie
         if result["error"]:
             output = {
                 "success": False,

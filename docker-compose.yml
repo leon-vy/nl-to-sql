@@ -1,0 +1,28 @@
+version: '3.8'
+
+services:
+  nl-to-sql:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: nl-to-sql-app
+    ports:
+      - "8501:8501"
+    environment:
+      - GOOGLE_API_KEY=${GOOGLE_API_KEY}
+      - SERVICE_ACCOUNT_FILE=${SERVICE_ACCOUNT_FILE:-credentials.json}
+    volumes:
+      # Mount .env file
+      - ./.env:/app/.env:ro
+      # Persist checkpoints database
+      - ./checkpoints.db:/app/checkpoints.db
+      # Mount credentials file if it exists (optional)
+      - ./credentials.json:/app/credentials.json:ro
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:8501/_stcore/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+

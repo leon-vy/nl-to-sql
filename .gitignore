@@ -2,3 +2,5 @@
 checkpoints.*
 *.json
 .env
+nl_to_sql.egg-info/
+__pycache__/

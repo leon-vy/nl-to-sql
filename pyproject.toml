@@ -1,0 +1,36 @@
+[project]
+name = "nl-to-sql"
+version = "0.1.0"
+description = "Natural Language to SQL Agent using LangGraph and Streamlit"
+requires-python = ">=3.10"
+dependencies = [
+    "streamlit",
+    "langgraph",
+    "langgraph-checkpoint-sqlite",
+    "langchain-google-genai",
+    "langchain-community",
+    "google-cloud-bigquery",
+    "sqlalchemy-bigquery",
+    "db-dtypes",
+    "pandas",
+    "openpyxl",
+    "python-dotenv",
+    "pydantic",
+]
+
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+py-modules = [
+    "app",
+    "configs",
+    "graph",
+    "interface",
+    "main",
+    "nodes",
+    "state_agent",
+    "tools_avalaible",
+    "utils",
+]

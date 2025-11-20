@@ -1,6 +1,6 @@
 from state_agent import AgentState
 from configs import SCHEMA_GADS, GADS_COLUMNS_DESCRIPTION
-from langchain_anthropic import ChatAnthropic
+from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_core.messages import HumanMessage, SystemMessage
 from tools_avalaible import generate_sql, request_clarification, execute_bigquery_sql
 from utils import SQLOutput, ClarificationNeeded
@@ -37,15 +37,17 @@ def analyze_query(state: AgentState) -> AgentState:
     if state.get("error"):
         return state
     
-    # Initialiser le modèle Claude avec structured output
-    llm = ChatAnthropic(model="claude-sonnet-4-20250514", 
-    api_key=os.getenv("ANTHROPIC_API_KEY"),
-     temperature=0)
+    # Initialiser le modèle Gemini Flash avec structured output
+    llm = ChatGoogleGenerativeAI(
+        model="gemini-flash-latest",
+        google_api_key=os.getenv("GOOGLE_API_KEY"),
+        temperature=0
+    )
     
-    # Utiliser .with_structured_output() pour forcer un des deux types
+    # Utiliser .bind_tools() pour forcer un des deux types
     structured_llm = llm.bind_tools(
-    tools=[generate_sql, request_clarification],
-    tool_choice="any"  # force Claude à choisir l'un des deux
+        tools=[generate_sql, request_clarification],
+        tool_choice="any"  # force Gemini à choisir l'un des deux
     )
     
     # Construire l'historique de conversation
@@ -185,26 +187,56 @@ def analyze_query(state: AgentState) -> AgentState:
         response = structured_llm.invoke(messages)
    
         if not response.tool_calls:
-            state["error"] = "Claude n'a appelé aucun outil – réponse inattendue"
+            state["error"] = "Gemini n'a appelé aucun outil – réponse inattendue"
+            state["result"] = None
             return state
 
         tool_call = response.tool_calls[0]
-
-        if tool_call["name"] == "generate_sql":
-            result = SQLOutput(**tool_call["args"]["output"])
-            state["needs_clarification"] = False
-        elif tool_call["name"] == "request_clarification":
-            result = ClarificationNeeded(**tool_call["args"]["output"])
-            state["needs_clarification"] = True
+        
+        # Handle both dict and object formats
+        tool_name = tool_call.get("name") if isinstance(tool_call, dict) else tool_call.name
+        tool_args = tool_call.get("args") if isinstance(tool_call, dict) else tool_call.args
+        
+        # Handle nested output structure
+        if isinstance(tool_args, dict) and "output" in tool_args:
+            output_data = tool_args["output"]
         else:
-            state["error"] = f"Outil inconnu: {tool_call['name']}"
+            output_data = tool_args
+
+        try:
+            if tool_name == "generate_sql":
+                result = SQLOutput(**output_data)
+                state["needs_clarification"] = False
+            elif tool_name == "request_clarification":
+                result = ClarificationNeeded(**output_data)
+                state["needs_clarification"] = True
+            else:
+                state["error"] = f"Outil inconnu: {tool_name}"
+                state["result"] = None
+                return state
+
+            state["result"] = result
+            state["error"] = None
+        except Exception as e:
+            state["error"] = f"Erreur lors de la création du résultat: {str(e)}. Données reçues: {output_data}"
+            state["result"] = None
             return state
 
-        state["result"] = result
-        state["error"] = None
-
     except Exception as e:
-        state["error"] = f"Erreur lors de l'analyse: {str(e)}"
+        error_msg = str(e)
+        
+        # Handle specific API errors
+        if "529" in error_msg or "overloaded" in error_msg.lower():
+            state["error"] = "Le service Google Gemini est temporairement surchargé. Veuillez réessayer dans quelques instants."
+        elif "401" in error_msg or "authentication" in error_msg.lower():
+            state["error"] = "Erreur d'authentification avec l'API Google Gemini. Vérifiez votre clé API dans le fichier .env"
+        elif "429" in error_msg or "rate limit" in error_msg.lower():
+            state["error"] = "Limite de taux dépassée. Veuillez patienter avant de réessayer."
+        elif "api_key" in error_msg.lower() or "api key" in error_msg.lower() or "google_api_key" in error_msg.lower():
+            state["error"] = "Clé API Google Gemini manquante ou invalide. Vérifiez votre fichier .env (GOOGLE_API_KEY)"
+        else:
+            state["error"] = f"Erreur lors de l'analyse: {error_msg}"
+        
         state["result"] = None
     
     return state
@@ -212,6 +244,10 @@ def analyze_query(state: AgentState) -> AgentState:
 
 def execute_bigquery(state: AgentState) -> AgentState:
     if state.get("needs_clarification"):
+        return state
+    
+    if state.get("error") or not state.get("result"):
+        state["error"] = state.get("error") or "No result available to execute"
         return state
     
     sql = state["result"].sql_query

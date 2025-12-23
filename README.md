@@ -128,7 +128,7 @@ CHECKPOINT_DB_PATH=checkpoints.db
 
 ### Configuration BigQuery
 
-Modifier `configs/bigquery_config.py` :
+Modifier `nl_to_sql/configs/bigquery_config.py` :
 
 ```python
 BIGQUERY_PROJECT = "b2p-mds"
@@ -139,16 +139,16 @@ BIGQUERY_SCOPES = ["https://www.googleapis.com/auth/cloud-platform"]
 ### Schémas de plateformes
 
 Les schémas sont définis dans :
-- `configs/gads_config.py` : Google Ads
-- `configs/meta_config.py` : Meta/Facebook
-- `configs/dv360_config.py` : DV360
+- `nl_to_sql/configs/gads_config.py` : Google Ads
+- `nl_to_sql/configs/meta_config.py` : Meta/Facebook
+- `nl_to_sql/configs/dv360_config.py` : DV360
 
 ## 🚀 Utilisation
 
 ### Interface Streamlit
 
 ```bash
-streamlit run app.py
+streamlit run nl_to_sql/ui/app.py
 ```
 
 L'interface permet :
@@ -160,7 +160,7 @@ L'interface permet :
 ### API Python
 
 ```python
-from src.nl_to_sql.agents.interface import NLToSQLAgent
+from nl_to_sql.interface import NLToSQLAgent
 
 agent = NLToSQLAgent()
 
@@ -187,15 +187,7 @@ else:
 4. **LIMIT automatique** : Limite par défaut (200 lignes) pour éviter requêtes lourdes
 5. **IAM BigQuery** : Rôles viewer/metadataViewer uniquement
 
-### Validation SQL
 
-```python
-from src.nl_to_sql.utils.security import validate_sql_security
-
-is_valid, error = validate_sql_security(sql_query)
-if not is_valid:
-    raise ValueError(error)
-```
 
 ## 🐳 Déploiement
 
@@ -226,31 +218,23 @@ gcloud run deploy nl-to-sql \
 
 ```
 nl-to-sql/
-├── src/
-│   └── nl_to_sql/
-│       ├── core/              # Modèles et état
-│       │   ├── models.py      # Pydantic models
-│       │   └── state.py      # AgentState
-│       ├── agents/            # Agents LangGraph
-│       │   ├── nodes.py       # Nœuds du workflow
-│       │   ├── graph.py       # Définition workflow
-│       │   └── interface.py  # Interface principale
-│       ├── tools/             # Outils LangChain
-│       │   └── bigquery.py    # Exécution BigQuery
-│       ├── utils/            # Utilitaires
-│       │   ├── security.py   # Validation SQL
-│       │   └── logger.py     # Logging
-│       └── config/           # Configuration
-│           ├── settings.py   # Settings app
-│           └── platform_configs.py
-├── configs/                  # Schémas plateformes
-│   ├── gads_config.py
-│   ├── meta_config.py
-│   ├── dv360_config.py
-│   └── bigquery_config.py
-├── app.py                    # Interface Streamlit
-├── tests/                    # Tests unitaires
-├── docs/                     # Documentation
+├── nl_to_sql/
+│   ├── agent/                 # Agent logic and prompts
+│   │   ├── agent_prompt.py
+│   │   └── analyser_agent.py
+│   ├── configs/               # Configuration & Schemas
+│   │   ├── bigquery_config.py
+│   │   └── platform_configs.py
+│   ├── graph_system/          # LangGraph Workflow
+│   │   ├── nodes.py           # Workflow nodes
+│   │   └── states.py          # State definitions
+│   ├── ui/                    # User Interface
+│   │   └── app.py             # Streamlit Entrypoint
+│   ├── tests/                 # Tests
+│   ├── interface.py           # Main Agent Interface
+│   └── utils.py               # Utilities
+├── docs/                      # Documentation
+├── .env
 ├── Dockerfile
 ├── docker-compose.yml
 ├── pyproject.toml
@@ -261,10 +245,10 @@ nl-to-sql/
 
 ```bash
 # Tests unitaires
-pytest tests/
+pytest nl_to_sql/tests/
 
 # Tests avec couverture
-pytest --cov=src tests/
+pytest --cov=nl_to_sql nl_to_sql/tests/
 ```
 
 ## 📊 Critères d'acceptation (v1)

@@ -1,11 +1,12 @@
 from langchain_core.tools import tool
-from utils import SQLOutput, ClarificationNeeded
+from nl_to_sql.utils import SQLOutput, ClarificationNeeded
 from langchain_community.utilities.sql_database import SQLDatabase
 from google.cloud import bigquery
-from google.oauth2 import service_account
-import os
-from dotenv import load_dotenv
-load_dotenv()
+from nl_to_sql.configs.configs import credentials, db_uri, BIGQUERY_PROJECT
+
+
+db = SQLDatabase.from_uri(db_uri)
+client = bigquery.Client(credentials=credentials, project=BIGQUERY_PROJECT)
 
 @tool
 def generate_sql(output: SQLOutput):
@@ -16,20 +17,6 @@ def generate_sql(output: SQLOutput):
 def request_clarification(output: ClarificationNeeded):
     """Demande des clarifications quand il manque des infos"""
     pass
-
-
-SERVICE_ACCOUNT_FILE = os.getenv("SERVICE_ACCOUNT_FILE")
-
-credentials = service_account.Credentials.from_service_account_file(
-    SERVICE_ACCOUNT_FILE,
-    scopes=["https://www.googleapis.com/auth/cloud-platform"]
-)
-
-db_uri = f"bigquery://b2p-mds/prod_marts?credentials_path={SERVICE_ACCOUNT_FILE}"
-db = SQLDatabase.from_uri(db_uri)
-
-client = bigquery.Client(credentials=credentials, project="b2p-mds")
-
 
 @tool
 def execute_bigquery_sql(sql: str) -> str:
@@ -54,4 +41,3 @@ def execute_bigquery_sql(sql: str) -> str:
     
 #     result = execute_bigquery_sql.invoke({"sql": test_sql})
 #     print("Test result:", result)
-

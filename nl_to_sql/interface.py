@@ -1,9 +1,9 @@
-from configs import (
+from nl_to_sql.configs.configs import (
     SCHEMA_GADS, GADS_COLUMNS_DESCRIPTION,
     SCHEMA_META, META_COLUMNS_DESCRIPTION,
     SCHEMA_DV360, DV360_COLUMNS_DESCRIPTION
 )
-from graph import create_nl_to_sql_agent
+from nl_to_sql.graph_system.initializer import graph_init
 from langgraph.checkpoint.sqlite import SqliteSaver
 
 class NLToSQLAgent:
@@ -21,7 +21,7 @@ class NLToSQLAgent:
     
     def query(self, natural_language_query: str) -> dict:
         with SqliteSaver.from_conn_string("checkpoints.db") as checkpointer:
-            agent = create_nl_to_sql_agent(checkpointer=checkpointer)
+            agent = graph_init(checkpointer=checkpointer)
             initial_state = {
                 "natural_language_query": natural_language_query,
                 "conversation_history": self.conversation_history.copy(),

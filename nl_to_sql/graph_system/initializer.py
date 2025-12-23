@@ -1,13 +1,13 @@
 from langgraph.graph import StateGraph, END
-from state_agent import AgentState
-from nodes import parse_input, analyze_query, format_output, execute_bigquery
+from .states import AgentState
+from .nodes import parse_input, analyze_query_node, format_output, execute_bigquery
 
-def create_nl_to_sql_agent(checkpointer=None):
+def graph_init(checkpointer=None):
         
     workflow = StateGraph(AgentState)
     
     workflow.add_node("parse_input", parse_input)
-    workflow.add_node("analyze_query", analyze_query)
+    workflow.add_node("analyze_query", analyze_query_node)
     workflow.add_node("format_output", format_output)
     workflow.add_node("execute_bigquery", execute_bigquery)
     

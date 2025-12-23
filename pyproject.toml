@@ -1,21 +1,32 @@
 [project]
 name = "nl-to-sql"
 version = "0.1.0"
-description = "Natural Language to SQL Agent using LangGraph and Streamlit"
+description = "Natural Language to SQL Agent using LangGraph and BigQuery"
+readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
-    "streamlit",
-    "langgraph",
-    "langgraph-checkpoint-sqlite",
-    "langchain-google-genai",
-    "langchain-community",
-    "google-cloud-bigquery",
-    "sqlalchemy-bigquery",
-    "db-dtypes",
-    "pandas",
-    "openpyxl",
-    "python-dotenv",
-    "pydantic",
+    "streamlit>=1.28.0",
+    "langgraph>=0.0.40",
+    "langgraph-checkpoint-sqlite>=0.0.5",
+    "langchain-google-genai>=1.0.0",
+    "langchain-community>=0.2.0",
+    "google-cloud-bigquery>=3.11.0",
+    "google-cloud-bigquery-storage>=2.20.0",
+    "sqlalchemy-bigquery>=1.7.0",
+    "db-dtypes>=1.2.0",
+    "pandas>=2.0.0",
+    "openpyxl>=3.1.0",
+    "python-dotenv>=1.0.0",
+    "pydantic>=2.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4.0",
+    "pytest-cov>=4.1.0",
+    "black>=23.0.0",
+    "ruff>=0.1.0",
+    "mypy>=1.5.0",
 ]
 
 [build-system]
@@ -23,14 +34,21 @@ requires = ["setuptools>=61.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-py-modules = [
-    "app",
-    "configs",
-    "graph",
-    "interface",
-    "main",
-    "nodes",
-    "state_agent",
-    "tools_avalaible",
-    "utils",
-]
+packages = ["src.nl_to_sql"]
+
+[tool.setuptools.package-data]
+"*" = ["*.txt", "*.md"]
+
+[tool.black]
+line-length = 100
+target-version = ['py310']
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]

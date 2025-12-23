@@ -1,8 +1,13 @@
 import streamlit as st
 import pandas as pd
 from io import StringIO, BytesIO 
-from interface import NLToSQLAgent
-from configs import (
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent.parent.parent))
+
+from nl_to_sql.interface import NLToSQLAgent
+from nl_to_sql.configs.configs import (
     SCHEMA_GADS, GADS_COLUMNS_DESCRIPTION,
     SCHEMA_META, META_COLUMNS_DESCRIPTION,
     SCHEMA_DV360, DV360_COLUMNS_DESCRIPTION
@@ -106,23 +111,31 @@ st.markdown("""
         max-height: calc(100vh - 100px);
         overflow-y: auto;
     }
+    
+    /* Titre principal très compact */
+    .main-title {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+        font-size: 1.5rem;
+        font-weight: 700;
+        margin: 0;
+        padding: 0;
+    }
 </style>
 """, unsafe_allow_html=True)
 
-# # Titre principal centré
-# st.markdown('<h1 class="main-header">Natural Language → SQL → CSV 🔗</h1>', unsafe_allow_html=True)
-
-# === MENU DÉROULANT EN HAUT À DROITE ===
+# === HEADER AVEC TITRE ET MENU ===
 # Initialiser la sélection dans session_state
 if "selected_platform" not in st.session_state:
     st.session_state.selected_platform = "Google Ads"
 
-# Créer des colonnes pour positionner le menu à droite
-col_left, col_right = st.columns([5, 1])
+# Créer des colonnes pour titre à gauche et menu à droite
+col_title, col_right = st.columns([3, 1])
 
-with col_left:
-    # Espace vide pour pousser le menu à droite
-    st.write("")
+with col_title:
+    st.markdown('<h1 class="main-title">🤖 NL-to-SQL Agent</h1>', unsafe_allow_html=True)
 
 with col_right:
     selected_platform = st.selectbox(
@@ -154,6 +167,12 @@ if "current_sql" not in st.session_state:
 
 if "current_csv" not in st.session_state:
     st.session_state.current_csv = ""
+
+if "processing" not in st.session_state:
+    st.session_state.processing = False
+
+if "pending_prompt" not in st.session_state:
+    st.session_state.pending_prompt = None
 
 # Mapper les plateformes aux schémas
 PLATFORM_CONFIGS = {
@@ -195,9 +214,16 @@ with col1:
             if msg["role"] == "user":
                 with st.chat_message("user", avatar="👤"):
                     st.write(msg["content"])
-            else:
+            elif msg["role"] == "assistant":
                 with st.chat_message("assistant", avatar="🤖"):
-                    st.markdown(msg["content"])
+                    if msg.get("is_processing"):
+                        st.markdown("🔄 **Analyse en cours...**")
+                        st.caption("Veuillez patienter pendant le traitement de votre requête")
+                    else:
+                        st.markdown(msg["content"])
+            elif msg["role"] == "error":
+                with st.chat_message("assistant", avatar="🤖"):
+                    st.error(msg["content"])
     
     # Input de chat en bas
     prompt = st.chat_input("Ta question en langage naturel...")
@@ -281,57 +307,87 @@ if prompt:
     st.session_state.current_sql = ""
     st.session_state.current_csv = ""
     
-    # Ajout du message utilisateur
+    # Ajout immédiat du message utilisateur
     st.session_state.messages.append({"role": "user", "content": prompt})
     
-    # Traitement avec spinner
-    with st.spinner("🔄 Analyse en cours..."):
-        result = st.session_state.agent.query(prompt)
+    # Marquer qu'on est en train de traiter
+    st.session_state.processing = True
+    st.session_state.pending_prompt = prompt
     
-    # === CAS 1 : SUCCÈS ===
-    if result.get("success"):
-        # Message de succès dans le chat
-        response_msg = f"✅ **Requête exécutée avec succès**\n\n"
-        response_msg += f"**Explication :** {result.get('explanation', 'Requête traitée')}"
-        
-        st.session_state.messages.append({
-            "role": "assistant",
-            "content": response_msg
-        })
-        
-        # Mise à jour SQL et CSV
-        st.session_state.current_sql = result.get("sql", "")
-        st.session_state.current_csv = result.get("csv_result", "")
+    # Ajout immédiat du message assistant avec indicateur de traitement
+    st.session_state.messages.append({
+        "role": "assistant",
+        "content": "🔄 Traitement de votre requête...",
+        "is_processing": True
+    })
     
-    # === CAS 2 : CLARIFICATION NÉCESSAIRE ===
-    elif result.get("needs_clarification"):
-        clarification_msg = "⚠️ **Des précisions sont nécessaires :**\n\n"
-        clarification_msg += result.get("partial_understanding", "") + "\n\n"
-        clarification_msg += "**Questions :**\n\n"
-        
-        for q in result.get("follow_up_questions", []):
-            clarification_msg += f"• **{q.get('question', '')}**\n"
-            clarification_msg += f"  → {q.get('reason', '')}\n"
+    # Rafraîchir pour afficher immédiatement les messages
+    st.rerun()
+
+# Traitement de la requête si une requête est en attente
+if st.session_state.get("processing") and st.session_state.get("pending_prompt"):
+    prompt_to_process = st.session_state.pending_prompt
+    
+    # Traitement de la requête
+    result = st.session_state.agent.query(prompt_to_process)
+    
+    # Trouver l'index du message de traitement (dernier message assistant avec is_processing)
+    processing_msg_index = None
+    for i in range(len(st.session_state.messages) - 1, -1, -1):
+        if (st.session_state.messages[i].get("role") == "assistant" and 
+            st.session_state.messages[i].get("is_processing")):
+            processing_msg_index = i
+            break
+    
+    if processing_msg_index is not None:
+        # === CAS 1 : SUCCÈS ===
+        if result.get("success"):
+            response_msg = f"✅ **Requête exécutée avec succès**\n\n"
+            response_msg += f"**Explication :** {result.get('explanation', 'Requête traitée')}"
             
-            suggestions = q.get("suggestions", [])
-            if suggestions:
-                clarification_msg += f"  *Suggestions :* {', '.join(suggestions)}\n"
-            clarification_msg += "\n"
+            st.session_state.messages[processing_msg_index] = {
+                "role": "assistant",
+                "content": response_msg,
+                "is_processing": False
+            }
+            
+            # Mise à jour SQL et CSV
+            st.session_state.current_sql = result.get("sql", "")
+            st.session_state.current_csv = result.get("csv_result", "")
         
-        st.session_state.messages.append({
-            "role": "assistant",
-            "content": clarification_msg
-        })
+        # === CAS 2 : CLARIFICATION NÉCESSAIRE ===
+        elif result.get("needs_clarification"):
+            clarification_msg = "⚠️ **Des précisions sont nécessaires :**\n\n"
+            clarification_msg += result.get("partial_understanding", "") + "\n\n"
+            clarification_msg += "**Questions :**\n\n"
+            
+            for q in result.get("follow_up_questions", []):
+                clarification_msg += f"• **{q.get('question', '')}**\n"
+                clarification_msg += f"  → {q.get('reason', '')}\n"
+                
+                suggestions = q.get("suggestions", [])
+                if suggestions:
+                    clarification_msg += f"  *Suggestions :* {', '.join(suggestions)}\n"
+                clarification_msg += "\n"
+            
+            st.session_state.messages[processing_msg_index] = {
+                "role": "assistant",
+                "content": clarification_msg,
+                "is_processing": False
+            }
         
-        # Pas de mise à jour SQL/CSV en mode clarification
+        # === CAS 3 : ERREUR ===
+        else:
+            error_msg = f"❌ **Erreur :** {result.get('error', 'Problème inconnu')}"
+            st.session_state.messages[processing_msg_index] = {
+                "role": "assistant",
+                "content": error_msg,
+                "is_processing": False
+            }
     
-    # === CAS 3 : ERREUR ===
-    else:
-        error_msg = f"❌ **Erreur :** {result.get('error', 'Problème inconnu')}"
-        st.session_state.messages.append({
-            "role": "assistant",
-            "content": error_msg
-        })
+    # Réinitialiser les flags de traitement
+    st.session_state.processing = False
+    st.session_state.pending_prompt = None
     
-    # Rafraîchissement pour afficher les nouveaux messages
+    # Rafraîchir pour afficher la réponse finale
     st.rerun()

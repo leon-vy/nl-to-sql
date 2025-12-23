@@ -1,5 +1,5 @@
 from typing import TypedDict, List, Dict, Union, Optional
-from utils import ClarificationNeeded, SQLOutput
+from nl_to_sql.utils import ClarificationNeeded, SQLOutput
 
 QueryAnalysisResult = Union[ClarificationNeeded, SQLOutput]
 
